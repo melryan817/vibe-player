@@ -1,6 +1,7 @@
 // tests-e2e/PlayerPage.js
 const { expect } = require('@playwright/test');
 const path = require('path');
+const fs = require('fs');
 
 exports.PlayerPage = class PlayerPage {
   constructor(page) {
@@ -32,13 +33,25 @@ exports.PlayerPage = class PlayerPage {
     await expect(this.fileInfoStatus).toHaveText("No file selected.", { timeout: 10000 });
   }
 
+  /**
+   * [REVISED] Loads an audio file using a buffer.
+   * This is more robust in CI environments than passing a file path.
+   * @param {string} fileName - The name of the file in the test-audio directory.
+   */
   async loadAudioFile(fileName) {
-    // This is the idiomatic and more robust way to handle file uploads in Playwright.
-    // It targets the hidden input element directly and doesn't rely on clicking
-    // the proxy button, which avoids the timeout issue.
-    // Playwright's setInputFiles will correctly trigger the 'change' event
-    // on the input that the application's uiManager is listening for.
-    await this.hiddenFileInput.setInputFiles(path.join(__dirname, `../test-audio/${fileName}`));
+    console.log(`[Test Runner Log] Reading file into buffer: ${fileName}`);
+    // Resolve the absolute path to the file
+    const filePath = path.join(__dirname, `../test-audio/${fileName}`);
+    const absoluteFilePath = path.resolve(filePath);
+    const buffer = fs.readFileSync(absoluteFilePath);
+
+    console.log(`[Test Runner Log] Setting file input from buffer. Name: ${fileName}, Size: ${buffer.length}`);
+    await this.hiddenFileInput.setInputFiles({
+      name: fileName,
+      mimeType: fileName.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg', // Adjust mimeType based on file extension
+      buffer: buffer
+    });
+    console.log(`[Test Runner Log] File input set for: ${fileName}`);
   }
 
   // --- Define Test Assertions Here ---

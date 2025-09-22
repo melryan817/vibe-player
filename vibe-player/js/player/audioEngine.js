@@ -157,6 +157,9 @@ AudioApp.audioEngine = (function () {
     }
 
 
+    // --- ADD THIS CONSTANT ---
+    const FILE_READ_TIMEOUT_MS = 15000; // 15 seconds
+
     /**
      * Loads an audio file, decodes it, and sets up the AudioWorklet for playback.
      * @public
@@ -185,7 +188,24 @@ AudioApp.audioEngine = (function () {
         currentFormantScale = 1.0;
 
         try {
-            const arrayBuffer = await file.arrayBuffer();
+            // --- START OF CODE FIX ---
+            console.log('[AudioEngine] Attempting to get ArrayBuffer from File object with timeout...');
+            
+            const timeoutPromise = new Promise((_, reject) =>
+                setTimeout(
+                    () => reject(new Error(`File reading timed out after ${FILE_READ_TIMEOUT_MS / 1000} seconds.`)),
+                    FILE_READ_TIMEOUT_MS
+                )
+            );
+
+            const arrayBuffer = await Promise.race([
+                file.arrayBuffer(),
+                timeoutPromise
+            ]);
+
+            console.log('[AudioEngine] Successfully got ArrayBuffer. Size: ' + arrayBuffer.byteLength);
+            // --- END OF CODE FIX ---
+            
             currentDecodedBuffer = await audioCtx.decodeAudioData(arrayBuffer);
             dispatchEngineEvent('audioapp:audioLoaded', {audioBuffer: currentDecodedBuffer});
 
